@@ -1,6 +1,6 @@
 # Embedded: що я робив (beetroot-embedded-course)
 
-Плати: ESP32, ESP32-S3, STM32F411 (Black Pill) · Інструменти: PlatformIO, Arduino, ESP-IDF, STM32Cube HAL / CubeMX, ST-Link · Мови: C, C++
+Плати: ESP32, ESP32-S3, STM32F411 (Black Pill) · Інструменти: PlatformIO, Arduino, ESP-IDF, FreeRTOS, STM32Cube HAL / CubeMX, ST-Link · Мови: C, C++
 
 ## Проєкти (`projects/`)
 
@@ -26,16 +26,18 @@
 | [3.4](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_3.4) | Неблокуючий програвач мелодій на пасивному зумері | LEDC для генерації частот, тік 50 мс на `esp_timer`, без тасок і блокуючих затримок, модульний C++ (`BuzzerPlayer`, `Pitches`, `Melodies`) | [result](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_3.4/result) |
 | [3.5](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_3.5) | Керування сервоприводом потенціометром 1:1 (ESP-IDF) | LEDC 50 Гц, 14 біт, лінійне відображення ходу потенціометра на 0–180°, `adc_oneshot_io_to_channel` (автоматичний вибір каналу АЦП за GPIO), `std::clamp`, логування лише при зміні кута, окреме живлення серво 5 В зі спільним GND, «один клас — один файл» | [result](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_3.5/result) |
 | [4.1](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_4.1) | Двоспрямований UART між ESP32-S3 і STM32F411 (PlatformIO, C++) | Дві різні родини МК в одному проєкті: ESP32-S3 (ESP-IDF, UART1 GPIO17/18, WS2812 через апаратний RMT, C++ клас) і STM32F411CE Black Pill (STM32Cube HAL, USART2 PA2/PA3, генерація периферії в CubeMX, прошивка через ST-Link). 115200 8N1, перехресне з'єднання TX↔RX + спільний GND, 3.3 В без перетворювачів рівнів. Кнопка однієї плати перемикає LED на іншій односимвольною командою `'T'`, опитування кнопок (polling), у `result/` демо | [result](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_4.1/result) |
+| [4.2–4.3](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_4.2-4.3) | I²C-годинник: STM32F411 + OLED SSD1306 + RTC DS1307 (PlatformIO, C++) | Обидва пристрої на одній шині I2C1 (PB6/PB7, 100 кГц, підтяжки 10 кОм, адреси 0x3C і 0x68). Власний драйвер DS1307 на `Wire` без сторонніх бібліотек: BCD, запуск осцилятора (біт CH), перевірка наявності пристрою. День тижня за алгоритмом Сакамото. Дисплей у стилі Casio (великі ГГ:ХХ, секунди меншим шрифтом, двокрапка блимає раз на секунду), дата `EEE DD.MM.YYYY`, прогрес-бар на хвилину, кадр кожні 100 мс. U8g2 у page-buffer режимі (128 байт замість 1 КБ). При збої читання RTC лишається останній відомий час. Модульна структура: `Ds1307`, `Display`, `Animations`, `DateTime`, модулі не залежать один від одного. Доробка модуля DS1307: прибрано підтяжки 5 В і вимкнено заряд батареї CR2032. I²C-сканер у README | [result](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_4.2-4.3/result) |
+| [6.1](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_6.1) | Багатозадачність у FreeRTOS: три LED (ESP-IDF, ESP32-S3) | Перехід із superloop (модуль 2.3) на таски FreeRTOS. Одна універсальна `led_blink_task`, конфіг (пін, інтервал) передається через `pvParameters` (`led_config_t`). Три таски через `xTaskCreate` (стек 2048 Б, однаковий пріоритет, 200 / 500 / 1000 мс на GPIO 5/6/7), `vTaskDelay(pdMS_TO_TICKS())`, `GPIO_MODE_INPUT_OUTPUT` для інверсії стану. У README порівняння superloop і FreeRTOS | [result](https://github.com/bohdan-satyr/beetroot-embedded-course/tree/main/homeworks/module_6.1/result) |
 
 ## Зведений список навичок
 
 - **Мови:** C, C++ (класи, `enum class`, `constexpr`, namespace)
 - **Платформи й інструменти:** ESP32 / ESP32-S3, STM32F411 (Black Pill), PlatformIO, ESP-IDF, Arduino framework, STM32Cube HAL + STM32CubeMX, ST-Link, CMake, Serial Monitor, логічний аналізатор
-- **Периферія:** GPIO, зовнішні переривання, апаратні таймери (`gptimer`, `esp_timer`), PWM (LEDC, у т.ч. серво 50 Гц), ADC (oneshot + калібрування), квадратурний енкодер, UART (ESP32 UART1 ↔ STM32 USART2, міжплатформений обмін), RMT (WS2812)
-- **Архітектура прошивок:** неблокуючий superloop, автомати станів, мінімальні ISR, дебаунс (програмний і апаратний), фільтрація сигналу (SMA), гістерезис, зберігання секретів у вигляді хешів (FNV-1a), робота без FreeRTOS і з `vTaskDelay`
+- **Периферія:** GPIO, зовнішні переривання, апаратні таймери (`gptimer`, `esp_timer`), PWM (LEDC, у т.ч. серво 50 Гц), ADC (oneshot + калібрування), квадратурний енкодер, UART (ESP32 UART1 ↔ STM32 USART2, міжплатформений обмін), RMT (WS2812), I²C (SSD1306 OLED + DS1307 RTC на одній шині, власний драйвер, I²C-сканер)
+- **Архітектура прошивок:** неблокуючий superloop, автомати станів, мінімальні ISR, дебаунс (програмний і апаратний), фільтрація сигналу (SMA), гістерезис, зберігання секретів у вигляді хешів (FNV-1a), робота без FreeRTOS і з FreeRTOS-тасками (`xTaskCreate`, `vTaskDelay`, передача параметрів у таск), модульні драйвери без залежностей між модулями
 - **Електроніка:** макетування, дільники напруги, транзисторні ключі (NPN, PNP), реле, сервопривід, енкодер KY-040, захисні діоди, RC-фільтри, живлення з окремих джерел зі спільним GND, 7-сегментні дисплеї, фоторезистор, потенціометр, пасивний зумер, DC-двигун, WS2812B
 - **Практики:** вимірювання і документування результатів (логи, відео, таблиці порівняння), читання datasheet, README і опис схем підключення до кожної роботи
 
 ## Ще не охоплено в репозиторії
 
-I2C, SPI, повноцінна робота з RTOS-тасками, bare-metal на регістрах (STM32 поки що через HAL).
+SPI, RTOS-примітиви (черги, семафори, м'ютекси), bare-metal на регістрах (STM32 поки що через HAL / Arduino framework).
