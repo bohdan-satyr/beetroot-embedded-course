@@ -1,0 +1,21 @@
+Commands:
+  GET                          print date, time, T, H, P
+  SET YYYY-MM-DD HH:MM:SS      set RTC date and time
+  STREAM ON|OFF                print status every second
+  HELP                         this help
+13:24:27 Mon 07.12.2026 | T=25.4 C | H=43 % | P=1016 hPa
+OK stream on
+13:24:34 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:35 Mon 07.12.2026 | T=25.4 C | H=43 % | P=1016 hPa
+13:24:36 Mon 07.12.2026 | T=25.4 C | H=43 % | P=1016 hPa
+13:24:37 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:38 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:39 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+ERR: unknown command, type HELP
+13:24:40 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:41 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:42 Mon 07.12.2026 | T=25.4 C | H=42 % | P=1016 hPa
+13:24:43 Mon 07.12.2026 | T=25.4 C | H=43 % | P=1016 hPa
+13:24:44 Mon 07.12.2026 | T=25.4 C | H=43 % | P=1016 hPa
+13:24:45 Mon 07.12.2026 | T=25.4 C | H=44 % | P=1016 hPa
+OK stream off
