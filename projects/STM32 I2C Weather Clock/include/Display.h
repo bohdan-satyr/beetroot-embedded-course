@@ -7,7 +7,8 @@
 
 class ClockDisplay {
   public:
-    explicit ClockDisplay(TwoWire& wire, uint8_t i2cAddr7bit = 0x3C);
+    // Адреса береться з cfg::OLED_ADDR, драйвер не тримає власної копії
+    explicit ClockDisplay(TwoWire& wire, uint8_t i2cAddr7bit);
 
     bool begin();
     void showError(const char* msg);

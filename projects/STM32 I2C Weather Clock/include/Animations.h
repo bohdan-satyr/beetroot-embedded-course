@@ -1,14 +1,16 @@
 #pragma once
 #include <U8g2lib.h>
-#include "DateTime.h"
 
 namespace anim {
-void secondsBar(U8G2& d, uint8_t second, int16_t y = 60, int16_t h = 3);
+// Смужка секунд: рамка на всю ширину, заливка пропорційна second (0..59)
+void secondsBar(U8G2& d, uint8_t second, int16_t y, int16_t h);
 
-void spinner(U8G2& d, int16_t cx, int16_t cy, int16_t r, uint32_t tickMs);
+// Рамка на всю ширину з заливкою зсередини; progress обрізається до 0..1
+void progressBar(U8G2& d, int16_t y, int16_t h, float progress);
 
 inline bool colonVisible(uint32_t ms)
 {
-    return (ms % 1000) < 500;
+    constexpr uint32_t BLINK_PERIOD_MS = 1000;  // повний цикл миготіння
+    return (ms % BLINK_PERIOD_MS) < BLINK_PERIOD_MS / 2;
 }
 }  // namespace anim

@@ -1,12 +1,39 @@
 #include "Bme280.h"
 
 namespace {
+// Регістри
 constexpr uint8_t REG_ID = 0xD0;
 constexpr uint8_t REG_RESET = 0xE0;
 constexpr uint8_t REG_CTRL_HUM = 0xF2;
 constexpr uint8_t REG_CTRL_MEAS = 0xF4;
 constexpr uint8_t REG_CONFIG = 0xF5;
 constexpr uint8_t REG_DATA = 0xF7;
+constexpr uint8_t REG_CALIB = 0x88;     // калібрування T і P
+constexpr uint8_t REG_CALIB_H1 = 0xA1;  // калібрування H1
+constexpr uint8_t REG_CALIB_H2 = 0xE1;  // калібрування H2..H6
+
+constexpr uint8_t CALIB_LEN = 24;
+constexpr uint8_t CALIB_H1_LEN = 1;
+constexpr uint8_t CALIB_H2_LEN = 7;
+
+// Ідентифікатори чипів
+constexpr uint8_t CHIP_ID_BME280 = 0x60;
+constexpr uint8_t CHIP_ID_BMP280 = 0x58;
+
+// Керуючі значення
+constexpr uint8_t CMD_SOFT_RESET = 0xB6;
+constexpr uint32_t RESET_DELAY_MS = 5;
+constexpr uint8_t CTRL_HUM_X1 = 0x01;          // humidity x1
+constexpr uint8_t CONFIG_STANDBY_1000MS = 0xA0;  // standby 1000 мс, фільтр вимкнено
+constexpr uint8_t CTRL_MEAS_NORMAL_X1 = 0x27;  // T x1, P x1, normal mode
+
+// Стан вимірювання
+constexpr int32_t ADC_NOT_READY = 0x80000;  // одразу після старту
+
+// Одиниці вимірювання
+constexpr float TEMP_SCALE = 100.0f;   // 0.01 °C -> °C
+constexpr float PRESS_SCALE = 100.0f;  // Pa -> hPa
+constexpr float HUM_SCALE = 1024.0f;   // %RH * 1024 -> %RH
 
 uint16_t u16(const uint8_t* p)
 {
@@ -45,8 +72,8 @@ bool Bme280::writeReg(uint8_t reg, uint8_t value)
 
 bool Bme280::loadCalibration()
 {
-    uint8_t b[24];
-    if (!readRegs(0x88, b, 24)) {
+    uint8_t b[CALIB_LEN];
+    if (!readRegs(REG_CALIB, b, CALIB_LEN)) {
         return false;
     }
 
@@ -65,11 +92,11 @@ bool Bme280::loadCalibration()
 
     if (hasHumidity) {
         uint8_t h1;
-        uint8_t h[7];
-        if (!readRegs(0xA1, &h1, 1)) {
+        uint8_t h[CALIB_H2_LEN];
+        if (!readRegs(REG_CALIB_H1, &h1, CALIB_H1_LEN)) {
             return false;
         }
-        if (!readRegs(0xE1, h, 7)) {
+        if (!readRegs(REG_CALIB_H2, h, CALIB_H2_LEN)) {
             return false;
         }
 
@@ -90,18 +117,18 @@ bool Bme280::begin()
         return false;
     }
 
-    if (id == 0x60) {
+    if (id == CHIP_ID_BME280) {
         hasHumidity = true;  // BME280
     }
-    else if (id == 0x58) {
+    else if (id == CHIP_ID_BMP280) {
         hasHumidity = false;  // BMP280
     }
     else {
         return false;
     }
 
-    writeReg(REG_RESET, 0xB6);  // soft reset
-    delay(5);
+    writeReg(REG_RESET, CMD_SOFT_RESET);  // soft reset
+    delay(RESET_DELAY_MS);
 
     if (!loadCalibration()) {
         return false;
@@ -109,10 +136,10 @@ bool Bme280::begin()
 
     // Порядок важливий: ctrl_hum застосовується після запису ctrl_meas
     if (hasHumidity) {
-        writeReg(REG_CTRL_HUM, 0x01);  // humidity x1
+        writeReg(REG_CTRL_HUM, CTRL_HUM_X1);
     }
-    writeReg(REG_CONFIG, 0xA0);            // standby 1000 мс, фільтр вимкнено
-    return writeReg(REG_CTRL_MEAS, 0x27);  // T x1, P x1, normal mode
+    writeReg(REG_CONFIG, CONFIG_STANDBY_1000MS);
+    return writeReg(REG_CTRL_MEAS, CTRL_MEAS_NORMAL_X1);
 }
 
 bool Bme280::read(EnvData& out)
@@ -128,15 +155,15 @@ bool Bme280::read(EnvData& out)
     const int32_t adcH = ((int32_t)d[6] << 8) | d[7];
 
     // 0x80000 = вимірювання ще не готове (одразу після старту)
-    if (adcT == 0x80000) {
+    if (adcT == ADC_NOT_READY) {
         out.valid = false;
         return false;
     }
 
-    out.temperature = compensateTemp(adcT) / 100.0f;  // спершу температура: рахує _tFine
-    out.pressure = compensatePress(adcP) / 100.0f;    // Pa -> hPa
+    out.temperature = compensateTemp(adcT) / TEMP_SCALE;    // спершу температура: рахує _tFine
+    out.pressure = compensatePress(adcP) / PRESS_SCALE;     // Pa -> hPa
     out.hasHumidity = hasHumidity;
-    out.humidity = hasHumidity ? compensateHum(adcH) / 1024.0f : 0.0f;
+    out.humidity = hasHumidity ? compensateHum(adcH) / HUM_SCALE : 0.0f;
     out.valid = true;
     return true;
 }

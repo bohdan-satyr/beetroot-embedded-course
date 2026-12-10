@@ -27,8 +27,6 @@ static uint32_t g_lastLog = 0;
 static uint32_t g_lastGame = 0;
 static bool g_bmeOk = false;
 
-constexpr uint32_t HOLD_HINT_MS = 250;  // після скількох мс утримання показувати "Hold to play"
-
 static void onGet(Print& out)
 {
     // DS1307 працює максимум на 100 кГц; у грі шина швидша, тож на час читання знижуємо.
@@ -42,7 +40,7 @@ static void onGet(Print& out)
         g_now = dt;
     }
 
-    char line[100];
+    char line[STATUS_LINE_MAX];
     formatStatus(line, sizeof line, g_now, g_env);
     out.println(line);
 }
@@ -126,14 +124,14 @@ static void clockLoop(uint32_t now)
 
         // Підказка "Hold to play" зі смужкою з'являється, поки кнопку утримують
         const uint32_t held = g_button.heldMs();
-        const float hold = (held >= HOLD_HINT_MS) ? (float)held / cfg::BUTTON_LONG_MS : 0.0f;
+        const float hold = (held >= cfg::HOLD_HINT_MS) ? (float)held / cfg::BUTTON_LONG_MS : 0.0f;
 
         g_display.render(g_now, g_env, now, hold);
     }
 
-    if (g_console.streaming() && now - g_lastLog >= 1000) {
+    if (g_console.streaming() && now - g_lastLog >= cfg::STREAM_PERIOD_MS) {
         g_lastLog = now;
-        char line[100];
+        char line[STATUS_LINE_MAX];
         formatStatus(line, sizeof line, g_now, g_env);
         Serial.println(line);
     }
@@ -157,14 +155,14 @@ static void gameLoop(uint32_t now)
     const uint32_t dt = now - g_lastGame;
     if (dt >= cfg::GAME_FRAME_MS) {
         g_lastGame = now;
-        g_game.update(dt > 50 ? 50 : dt);  // обмежуємо dt, щоб після затримки гра не "стрибнула"
+        g_game.update(dt > cfg::MAX_FRAME_DT_MS ? cfg::MAX_FRAME_DT_MS : dt);  // клемп dt, щоб гра не "стрибнула" після затримки
         g_display.renderGame(g_game);
     }
 }
 
 void setup()
 {
-    Serial.begin(115200);
+    Serial.begin(cfg::SERIAL_BAUD);
     g_button.begin();
     initI2C();
 

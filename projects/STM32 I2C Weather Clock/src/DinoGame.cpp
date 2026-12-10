@@ -1,13 +1,25 @@
 #include "DinoGame.h"
 #include <Arduino.h>
+#include "Screen.h"
 
 namespace {
-constexpr float GRAVITY = 1000.0f;    // px/s²
+constexpr float GRAVITY = 1000.0f;    // px/s^2
 constexpr float JUMP_V = 260.0f;      // px/s, висота стрибка ≈ 34 px
 constexpr float SPEED_START = 90.0f;  // px/s
 constexpr float SPEED_MAX = 200.0f;
 constexpr float ACCEL = 4.0f;              // px/s за секунду
 constexpr uint32_t RESTART_LOCK_MS = 500;  // пауза перед повторним стартом
+
+constexpr float FIRST_GAP = 70.0f;     // перша перешкода з'являється не одразу
+constexpr uint8_t CACTUS_H_LOW = 12;   // низький кактус
+constexpr uint8_t CACTUS_H_HIGH = 16;  // високий кактус
+constexpr float GAP_FACTOR = 0.6f;     // відстань до наступної = speed * factor + випадкове
+constexpr long GAP_RAND_MIN = 20;
+constexpr long GAP_RAND_MAX = 60;
+
+// Хітбокси трохи менші за спрайти, щоб гра була чесною
+constexpr float DINO_HITBOX_MARGIN = 3.0f;
+constexpr float CACTUS_HITBOX_MARGIN = 1.0f;
 }  // namespace
 
 void DinoGame::reset()
@@ -19,7 +31,7 @@ void DinoGame::reset()
     height_ = vy = dist = 0.0f;
     speed = SPEED_START;
     sinceSpawn = 0.0f;
-    gap = 70.0f;  // перша перешкода з'являється не одразу
+    gap = FIRST_GAP;
     sinceOver = 0;
 }
 
@@ -50,26 +62,25 @@ void DinoGame::spawn()
             continue;
         }
         o.active = true;
-        o.x = (float)dino::SCREEN_W;
-        o.h = random(2) ? 12 : 16;  // низький або високий кактус
+        o.x = (float)screen::W;
+        o.h = random(2) ? CACTUS_H_LOW : CACTUS_H_HIGH;
         sinceSpawn = 0.0f;
-        gap = speed * 0.6f + (float)random(20, 60);  // відстань до наступного
+        gap = speed * GAP_FACTOR + (float)random(GAP_RAND_MIN, GAP_RAND_MAX);
         return;
     }
 }
 
 bool DinoGame::collides() const
 {
-    // Хітбокс динозавра трохи менший за спрайт, щоб гра була чесною
-    const float dl = dino::DINO_X + 3;
-    const float dr = dino::DINO_X + dino::DINO_W - 3;
+    const float dl = dino::DINO_X + DINO_HITBOX_MARGIN;
+    const float dr = dino::DINO_X + dino::DINO_W - DINO_HITBOX_MARGIN;
 
     for (const auto& o : obs) {
         if (!o.active) {
             continue;
         }
-        const float cl = o.x + 1;
-        const float cr = o.x + dino::CACTUS_W - 1;
+        const float cl = o.x + CACTUS_HITBOX_MARGIN;
+        const float cr = o.x + dino::CACTUS_W - CACTUS_HITBOX_MARGIN;
         // Динозавр нижче верху кактуса, якщо його висота над землею менша за висоту кактуса
         if (dr > cl && dl < cr && height_ < (float)o.h) {
             return true;

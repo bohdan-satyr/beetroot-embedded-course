@@ -10,7 +10,7 @@ class Button {
         pinMode(pin, INPUT_PULLUP);
     }
 
-    void update(uint32_t now);
+    void update(uint32_t nowMs);
 
     bool pressed() const
     {
