@@ -4,7 +4,8 @@
 
 class Ds1307 {
   public:
-    explicit Ds1307(TwoWire& wire, uint8_t addr = 0x68) : wire(wire), addr(addr) {}
+    // Адреса береться з cfg::DS1307_ADDR: драйвер не тримає власної копії
+    explicit Ds1307(TwoWire& wire, uint8_t addr) : wire(wire), addr(addr) {}
 
     // Перевіряє наявність пристрою і запускає осцилятор, якщо він зупинений (біт CH)
     bool begin();

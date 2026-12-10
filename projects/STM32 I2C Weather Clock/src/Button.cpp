@@ -1,21 +1,21 @@
 #include "Button.h"
 
-void Button::update(uint32_t now)
+void Button::update(uint32_t nowMs)
 {
-    now = now;
+    now = nowMs;  // зберігаємо для heldMs()
     evPressed = evShort = evLong = false;
 
     const bool raw = (digitalRead(pin) == LOW);
     if (raw != rawLast) {
         rawLast = raw;
-        rawChangedAt = now;
+        rawChangedAt = nowMs;
     }
 
-    if (raw != down && (now - rawChangedAt) >= debounceMs) {
+    if (raw != down && (nowMs - rawChangedAt) >= debounceMs) {
         down = raw;
         if (down) {
             evPressed = true;
-            downSince = now;
+            downSince = nowMs;
             longFired = false;
         }
         else if (!longFired) {
@@ -23,7 +23,7 @@ void Button::update(uint32_t now)
         }
     }
 
-    if (down && !longFired && (now - downSince) >= longMs) {
+    if (down && !longFired && (nowMs - downSince) >= longMs) {
         longFired = true;
         evLong = true;
     }

@@ -1,31 +1,35 @@
 #include "Animations.h"
-#include <math.h>
+#include "DateTime.h"
 
 namespace anim {
+namespace {
+constexpr int16_t BAR_BORDER = 1;  // товщина рамки навколо заливки
+}  // namespace
 
 void secondsBar(U8G2& d, uint8_t second, int16_t y, int16_t h)
 {
     const int16_t w = d.getDisplayWidth();
     d.drawFrame(0, y, w, h);
-    const int16_t fill = (int32_t)(w - 2) * (second + 1) / 60;
+    const int16_t fill = (int32_t)(w - 2 * BAR_BORDER) * (second + 1) / DateTime::SECONDS_PER_MINUTE;
     if (fill > 0) {
-        d.drawBox(1, y, fill, h);
+        d.drawBox(BAR_BORDER, y, fill, h);
     }
 }
 
-void spinner(U8G2& d, int16_t cx, int16_t cy, int16_t r, uint32_t tickMs)
+void progressBar(U8G2& d, int16_t y, int16_t h, float progress)
 {
-    const uint8_t head = (tickMs / 120) % 8;
-    for (uint8_t i = 0; i < 8; i++) {
-        const float a = i * (2.0f * PI / 8.0f) - PI / 2;
-        const int16_t x = cx + (int16_t)roundf(cosf(a) * r);
-        const int16_t y = cy + (int16_t)roundf(sinf(a) * r);
-        if (i == head) {
-            d.drawDisc(x, y, 1);
-        }
-        else {
-            d.drawPixel(x, y);
-        }
+    if (progress < 0.0f) {
+        progress = 0.0f;
+    }
+    if (progress > 1.0f) {
+        progress = 1.0f;
+    }
+
+    const int16_t w = d.getDisplayWidth();
+    d.drawFrame(0, y, w, h);
+    const int16_t fill = (int16_t)((float)(w - 2 * BAR_BORDER) * progress);
+    if (fill > 0) {
+        d.drawBox(BAR_BORDER, y + BAR_BORDER, fill, h - 2 * BAR_BORDER);
     }
 }
 

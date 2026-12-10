@@ -21,7 +21,8 @@ constexpr uint8_t MASK_HOURS24 = 0x3F;
 constexpr uint8_t MASK_DAY = 0x3F;
 constexpr uint8_t MASK_MONTH = 0x1F;
 
-constexpr uint16_t YEAR_BASE = 2000;  // регістр року зберігає 0..99
+constexpr uint16_t YEAR_BASE = DateTime::MIN_YEAR;  // регістр року DS1307 зберігає 0..99
+static_assert(DateTime::MAX_YEAR - DateTime::MIN_YEAR == 99, "DS1307 вміщає лише дворозрядний рік");
 }  // namespace
 
 bool Ds1307::readRegs(uint8_t reg, uint8_t* buf, uint8_t len)

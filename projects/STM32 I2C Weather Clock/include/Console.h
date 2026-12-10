@@ -14,12 +14,12 @@ class Console {
     Console(Stream& io, const Handlers& handlers) : io(io), handler(handlers) {}
 
     void begin();
-    void poll();  // викликати часто з loop(), не блокує
+    void poll();
 
     bool streaming() const
     {
         return stream;
-    }  // чи ввімкнений вивід раз на секунду
+    }
 
   private:
     void handleLine(char* line);

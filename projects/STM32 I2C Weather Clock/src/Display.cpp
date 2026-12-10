@@ -1,8 +1,10 @@
 #include "Display.h"
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include "Animations.h"
+#include "Config.h"
+#include "Format.h"
+#include "Screen.h"
 
 namespace {
 // Розкладка екрана годинника (базові лінії шрифтів)
@@ -10,8 +12,40 @@ constexpr int16_t Y_TIME = 26;
 constexpr int16_t Y_DATE = 40;
 constexpr int16_t Y_LINE = 45;
 constexpr int16_t Y_ENV = 57;
-constexpr int16_t Y_BAR = 61;  // висота 3: рядки 61..63
-constexpr int16_t DEG_W = 5;   // ширина значка ° з відступом
+constexpr int16_t Y_BAR = 61;   // рядки 61..63
+constexpr int16_t H_BAR = 3;
+constexpr int16_t DEG_W = 5;    // ширина значка ° з відступом
+
+// Дрібні відступи в рядках
+constexpr int16_t GAP_TIME = 3;  // між хвилинами й секундами
+constexpr int16_t DEG_DX = 2;    // зсув значка ° від цифр
+constexpr int16_t DEG_DY = 8;    // підйом значка ° над базовою лінією
+constexpr int16_t DEG_R = 1;     // радіус значка °
+
+// Підказка "Hold to play" заміщає рядок показників разом із прогресбаром
+constexpr int16_t CLEAR_Y = Y_LINE + 1;    // стираємо все під розділювачем
+constexpr int16_t CLEAR_H = screen::H - CLEAR_Y;
+constexpr int16_t Y_HINT = Y_ENV - 1;      // базова лінія тексту підказки
+constexpr int16_t HINT_BAR_Y = Y_BAR - 2;  // рамка смужки прогресу
+constexpr int16_t HINT_BAR_H = H_BAR + 2;  // рамка + 3 рядки заливки
+
+// Екран помилки
+constexpr int16_t Y_ERROR_TITLE = 12;
+constexpr int16_t Y_ERROR_TEXT = 28;
+
+// Екран гри
+constexpr int PEBBLES = 8;        // декоративні "камінці" на землі
+constexpr int PEBBLE_STEP = 41;   // крок між ними по горизонталі
+constexpr int PEBBLE_ROWS = 3;    // скільки рядів під землею
+constexpr int16_t PEBBLE_DY = 3;  // перший ряд під землею
+constexpr int16_t PEBBLE_DY_STEP = 2;
+constexpr int16_t PEBBLE_LEN_MIN = 2;
+constexpr int16_t PEBBLE_LEN_STEP = 2;
+constexpr int16_t Y_SCORE = 11;
+constexpr int16_t X_SCORE_MARGIN = 1;
+constexpr unsigned long SCORE_LIMIT = 100000;  // рахунок показуємо 5 розрядами
+constexpr int16_t Y_GAME_TITLE = 24;
+constexpr int16_t Y_GAME_HINT = 36;
 }  // namespace
 
 ClockDisplay::ClockDisplay(TwoWire& wire, uint8_t i2cAddr7bit) : u8g2(U8G2_R0, U8X8_PIN_NONE), addr(i2cAddr7bit)
@@ -25,8 +59,8 @@ bool ClockDisplay::begin()
     if (!u8g2.begin()) {
         return false;
     }
-    u8g2.setBusClock(100000);
-    u8g2.setContrast(180);
+    u8g2.setBusClock(cfg::I2C_FREQ_HZ);  // та сама частота, що й для решти шини
+    u8g2.setContrast(cfg::OLED_CONTRAST);
     return true;
 }
 
@@ -40,14 +74,14 @@ void ClockDisplay::showError(const char* msg)
 {
     u8g2.clearBuffer();
     u8g2.setFont(u8g2_font_6x12_tf);
-    u8g2.drawStr(0, 12, "ERROR");
-    u8g2.drawStr(0, 28, msg);
+    u8g2.drawStr(0, Y_ERROR_TITLE, "ERROR");
+    u8g2.drawStr(0, Y_ERROR_TEXT, msg);
     u8g2.sendBuffer();
 }
 
 void ClockDisplay::drawTime(const DateTime& dt, uint32_t nowMs)
 {
-    char hh[3], mm[3], ss[3];
+    char hh[4], mm[4], ss[4];  // максимум для uint8_t: 3 цифри + NUL
     snprintf(hh, sizeof hh, "%02u", dt.hour);
     snprintf(mm, sizeof mm, "%02u", dt.minute);
     snprintf(ss, sizeof ss, "%02u", dt.second);
@@ -58,9 +92,8 @@ void ClockDisplay::drawTime(const DateTime& dt, uint32_t nowMs)
     u8g2.setFont(u8g2_font_helvB14_tn);
     const int16_t wSec = u8g2.getStrWidth("00");
 
-    const int16_t gap = 3;
-    const int16_t total = 2 * wDigits + wColon + gap + wSec;
-    int16_t x = (128 - total) / 2;
+    const int16_t total = 2 * wDigits + wColon + GAP_TIME + wSec;
+    int16_t x = (screen::W - total) / 2;
 
     u8g2.setFont(u8g2_font_logisoso24_tn);
     u8g2.drawStr(x, Y_TIME, hh);
@@ -70,7 +103,7 @@ void ClockDisplay::drawTime(const DateTime& dt, uint32_t nowMs)
     }
     x += wColon;
     u8g2.drawStr(x, Y_TIME, mm);
-    x += wDigits + gap;
+    x += wDigits + GAP_TIME;
 
     u8g2.setFont(u8g2_font_helvB14_tn);
     u8g2.drawStr(x, Y_TIME, ss);
@@ -83,16 +116,16 @@ void ClockDisplay::drawDate(const DateTime& dt)
 
     u8g2.setFont(u8g2_font_7x13_tf);
     const int16_t w = u8g2.getStrWidth(buf);
-    u8g2.drawStr((128 - w) / 2, Y_DATE, buf);
+    u8g2.drawStr((screen::W - w) / 2, Y_DATE, buf);
 }
 
 void ClockDisplay::drawEnv(const EnvData& env)
 {
-    char t[8] = "--", h[8] = "--%", p[12] = "-- hPa";
+    // Розміри буферів — під теоретичний максимум %d/%lu, щоб snprintf гарантовано не різав рядок
+    char t[8] = "--", h[13] = "--%", p[16] = "-- hPa";
 
     if (env.valid) {
-        const int t10 = (int)lroundf(env.temperature * 10.0f);
-        snprintf(t, sizeof t, "%s%d.%d", t10 < 0 ? "-" : "", abs(t10) / 10, abs(t10) % 10);
+        formatTemperature(t, sizeof t, env.temperature);
         snprintf(p, sizeof p, "%d hPa", (int)lroundf(env.pressure));
         if (env.hasHumidity) {
             snprintf(h, sizeof h, "%d%%", (int)lroundf(env.humidity));
@@ -105,15 +138,15 @@ void ClockDisplay::drawEnv(const EnvData& env)
     const int16_t wH = u8g2.getStrWidth(h);
     const int16_t wP = u8g2.getStrWidth(p);
 
-    const int16_t gap = (128 - wT - wH - wP) / 2;
+    const int16_t gap = (screen::W - wT - wH - wP) / 2;
     const int16_t xT = 0;
     const int16_t xH = wT + gap;
-    const int16_t xP = 128 - wP;
+    const int16_t xP = screen::W - wP;
 
     u8g2.drawStr(xT, Y_ENV, t);
     if (env.valid) {
         const int16_t xDeg = xT + u8g2.getStrWidth(t);
-        u8g2.drawCircle(xDeg + 2, Y_ENV - 8, 1);
+        u8g2.drawCircle(xDeg + DEG_DX, Y_ENV - DEG_DY, DEG_R);
         u8g2.drawStr(xDeg + DEG_W, Y_ENV, "C");
     }
     u8g2.drawStr(xH, Y_ENV, h);
@@ -122,20 +155,15 @@ void ClockDisplay::drawEnv(const EnvData& env)
 
 void ClockDisplay::drawHoldHint(float progress)
 {
-    if (progress > 1.0f) {
-        progress = 1.0f;
-    }
-
     u8g2.setDrawColor(0);
-    u8g2.drawBox(0, 46, 128, 18);  // затираємо рядок показників і прогресбар
+    u8g2.drawBox(0, CLEAR_Y, screen::W, CLEAR_H);  // затираємо рядок показників і прогресбар
     u8g2.setDrawColor(1);
 
     u8g2.setFont(u8g2_font_6x12_tf);
     const char* msg = "Hold to play";
-    u8g2.drawStr((128 - u8g2.getStrWidth(msg)) / 2, 56, msg);
+    u8g2.drawStr((screen::W - u8g2.getStrWidth(msg)) / 2, Y_HINT, msg);
 
-    u8g2.drawFrame(0, 59, 128, 5);
-    u8g2.drawBox(1, 60, (int16_t)(126.0f * progress), 3);
+    anim::progressBar(u8g2, HINT_BAR_Y, HINT_BAR_H, progress);
 }
 
 void ClockDisplay::render(const DateTime& dt, const EnvData& env, uint32_t nowMs, float holdProgress)
@@ -143,9 +171,9 @@ void ClockDisplay::render(const DateTime& dt, const EnvData& env, uint32_t nowMs
     u8g2.clearBuffer();
     drawTime(dt, nowMs);
     drawDate(dt);
-    u8g2.drawHLine(0, Y_LINE, 128);
+    u8g2.drawHLine(0, Y_LINE, screen::W);
     drawEnv(env);
-    anim::secondsBar(u8g2, dt.second, Y_BAR, 3);
+    anim::secondsBar(u8g2, dt.second, Y_BAR, H_BAR);
     if (holdProgress > 0.0f) {
         drawHoldHint(holdProgress);
     }
@@ -155,7 +183,7 @@ void ClockDisplay::render(const DateTime& dt, const EnvData& env, uint32_t nowMs
 void ClockDisplay::drawCentered(const uint8_t* font, int16_t baseY, const char* text)
 {
     u8g2.setFont(font);
-    u8g2.drawStr((128 - u8g2.getStrWidth(text)) / 2, baseY, text);
+    u8g2.drawStr((screen::W - u8g2.getStrWidth(text)) / 2, baseY, text);
 }
 
 // Динозавр із прямокутників; (x, y) це верхній лівий кут спрайта 16x16
@@ -205,11 +233,12 @@ void ClockDisplay::renderGame(const DinoGame& game)
     u8g2.setDrawColor(1);
 
     // Земля й "камінці", що біжать разом із пройденою відстанню
-    u8g2.drawHLine(0, GROUND_Y, SCREEN_W);
-    const int off = (int)fmodf(game.distance(), 128.0f);
-    for (int i = 0; i < 8; i++) {
-        const int x = ((i * 41) % 128 - off + 128) % 128;
-        u8g2.drawHLine(x, GROUND_Y + 3 + (i % 3) * 2, 2 + (i % 2) * 2);
+    u8g2.drawHLine(0, GROUND_Y, screen::W);
+    const int off = (int)fmodf(game.distance(), (float)screen::W);
+    for (int i = 0; i < PEBBLES; i++) {
+        const int x = ((i * PEBBLE_STEP) % screen::W - off + screen::W) % screen::W;
+        u8g2.drawHLine(x, GROUND_Y + PEBBLE_DY + (i % PEBBLE_ROWS) * PEBBLE_DY_STEP,
+                       PEBBLE_LEN_MIN + (i % 2) * PEBBLE_LEN_STEP);
     }
 
     // Перешкоди
@@ -226,19 +255,19 @@ void ClockDisplay::renderGame(const DinoGame& game)
     drawDino(DINO_X, dinoY, running, game.legFrame(), game.state() == DinoGame::State::GameOver);
 
     // Рахунок
-    char buf[8];
-    snprintf(buf, sizeof buf, "%05lu", (unsigned long)(game.score() % 100000UL));
+    char buf[24];
+    snprintf(buf, sizeof buf, "%05lu", (unsigned long)(game.score() % SCORE_LIMIT));
     u8g2.setFont(u8g2_font_6x12_tf);
-    u8g2.drawStr(SCREEN_W - u8g2.getStrWidth(buf) - 1, 11, buf);
+    u8g2.drawStr(screen::W - u8g2.getStrWidth(buf) - X_SCORE_MARGIN, Y_SCORE, buf);
 
     // Тексти станів
     if (game.state() == DinoGame::State::Ready) {
-        drawCentered(u8g2_font_7x13_tf, 24, "Tap to start");
-        drawCentered(u8g2_font_5x8_tf, 36, "Tap: start  Hold: exit");
+        drawCentered(u8g2_font_7x13_tf, Y_GAME_TITLE, "Tap to start");
+        drawCentered(u8g2_font_5x8_tf, Y_GAME_HINT, "Tap: start  Hold: exit");
     }
     else if (game.state() == DinoGame::State::GameOver) {
-        drawCentered(u8g2_font_helvB12_tf, 24, "GAME OVER");
-        drawCentered(u8g2_font_5x8_tf, 36, "Tap: retry  Hold: exit");
+        drawCentered(u8g2_font_helvB12_tf, Y_GAME_TITLE, "GAME OVER");
+        drawCentered(u8g2_font_5x8_tf, Y_GAME_HINT, "Tap: retry  Hold: exit");
     }
 
     u8g2.sendBuffer();

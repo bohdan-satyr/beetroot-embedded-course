@@ -2,15 +2,16 @@
 #include <stdint.h>
 
 namespace dino {
-constexpr int16_t SCREEN_W = 128;
 constexpr int16_t GROUND_Y = 56;  // лінія землі
 constexpr int16_t DINO_X = 10;
 constexpr int16_t DINO_W = 16;
 constexpr int16_t DINO_H = 16;
 constexpr int16_t CACTUS_W = 9;
+
+constexpr float SCORE_PX_PER_POINT = 6.0f;  // стільки пікселів на одне очко
+constexpr uint8_t LEG_FRAME_SHIFT = 3;      // кадр бігу змінюється кожні 8 px
 }  // namespace dino
 
-// логіка гри: фізика, перешкоди, зіткнення.
 class DinoGame {
   public:
     enum class State : uint8_t { Ready, Running, GameOver };
@@ -39,7 +40,7 @@ class DinoGame {
 
     uint32_t score() const
     {
-        return (uint32_t)(dist / 6.0f);
+        return (uint32_t)(dist / dino::SCORE_PX_PER_POINT);
     }
 
     float height() const
@@ -59,7 +60,7 @@ class DinoGame {
 
     uint8_t legFrame() const
     {
-        return ((uint32_t)dist >> 3) & 1;
+        return ((uint32_t)dist >> dino::LEG_FRAME_SHIFT) & 1;
     }  // кадр бігу
 
     const Obstacle* obstacles() const
@@ -73,8 +74,11 @@ class DinoGame {
 
     State state_ = State::Ready;
     Obstacle obs[MAX_OBSTACLES] = {};
-    float height_ = 0.0f, vy = 0.0f;
-    float speed = 0.0f, dist = 0.0f;
-    float sinceSpawn = 0.0f, gap = 0.0f;
+    float height_ = 0.0f;
+    float vy = 0.0f;
+    float speed = 0.0f;
+    float dist = 0.0f;
+    float sinceSpawn = 0.0f;
+    float gap = 0.0f;
     uint32_t sinceOver = 0;
 };

@@ -4,7 +4,8 @@
 
 class Bme280 {
   public:
-    explicit Bme280(TwoWire& wire, uint8_t addr = 0x76) : wire(wire), addr(addr) {}
+    // Адреса береться з cfg::BME280_ADDR: драйвер не тримає власної копії
+    explicit Bme280(TwoWire& wire, uint8_t addr) : wire(wire), addr(addr) {}
 
     // Перевіряє chip ID (0x60 = BME280, 0x58 = BMP280), читає калібрування,
     // вмикає normal mode (x1 oversampling, цикл 1 с)

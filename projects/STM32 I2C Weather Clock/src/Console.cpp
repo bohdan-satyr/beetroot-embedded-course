@@ -88,8 +88,8 @@ void Console::cmdGet()
 
 void Console::cmdSet(const char* args)
 {
-    int Y, M, D, h, m, s;
-    char tail;
+    int Y = 0, M = 0, D = 0, h = 0, m = 0, s = 0;
+    char tail = 0;
     // 7-й елемент потрібен лише для виявлення зайвих символів у кінці
     const int n = sscanf(args, "%d-%d-%d %d:%d:%d %c", &Y, &M, &D, &h, &m, &s, &tail);
     if (n != 6) {
@@ -97,8 +97,11 @@ void Console::cmdSet(const char* args)
         return;
     }
 
-    if (Y < 2000 || Y > 2099 || M < 1 || M > 12 || D < 1 || D > 31 || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) {
-        io.println("ERR: value out of range (year 2000..2099)");
+    if (Y < DateTime::MIN_YEAR || Y > DateTime::MAX_YEAR || M < 1 || M > DateTime::MONTHS_PER_YEAR || D < 1 || D > DateTime::MAX_DAYS_IN_MONTH || h < 0 ||
+        h >= DateTime::HOURS_PER_DAY || m < 0 || m >= DateTime::MINUTES_PER_HOUR || s < 0 || s >= DateTime::SECONDS_PER_MINUTE) {
+        char msg[64];
+        snprintf(msg, sizeof msg, "ERR: value out of range (year %u..%u)", (unsigned)DateTime::MIN_YEAR, (unsigned)DateTime::MAX_YEAR);
+        io.println(msg);
         return;
     }
 
